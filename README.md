@@ -49,6 +49,10 @@ agent-provided URL. Its schema is in [schema/catalog.json](schema/catalog.json).
 
 Colors, typography, spacing, borders, focus rings and controls inherit Agent
 Zero's design tokens, including light mode.
+Rich views and media previews sit inside the response body, above its normal
+actions, and follow its Show more / Show less controls. Surfaces and cards have
+no decorative frame or background. Surface titles are accessibility labels;
+use a Text component when the answer needs a visible heading.
 
 Comparison cards stretch evenly within a Row and stack when the available width
 gets narrow. Use a Column inside each Card, ending with a Button or a Column/Row
@@ -160,6 +164,11 @@ Use the existing Agent Zero environment:
 conda run --no-capture-output -n a0 python -m unittest discover -s tests -v
 node tests/renderer.test.mjs
 ```
+
+With the installed WebUI open on a test chat, run the DOM regression through
+Playwright CLI: `playwright-cli run-code --filename tests/chat-rendering.browser.js`.
+It checks response containment, action ordering, repeat rendering, fallback
+visibility, and unframed styling without submitting a message.
 
 For the streaming API check, run inside the installed Agent Zero framework:
 

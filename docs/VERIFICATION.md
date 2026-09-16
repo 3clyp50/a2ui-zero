@@ -1,5 +1,33 @@
 # Verification
 
+## Native chat layout (0.3.1)
+
+Verified on **http://localhost:32081**, 2026-09-16 (Europe/Rome), container
+`42eb67c9f635`.
+
+- A2UI responses and automatic media previews now render inside `.message-body`,
+  before the host response actions. Only the redundant Markdown fallback is
+  hidden for A2UI responses; ordinary media replies retain their text.
+- Surface headers, decorative surface/card/media borders and backgrounds, and
+  redundant container padding are removed. Accessible names, content headings,
+  field labels, media filenames/captions, and stale-version notices remain.
+- Replayed both reported chats. The project questionnaire has no visible internal
+  title or frame. The video reply's action row follows the entire preview.
+  Show less reduces the questionnaire from 2500 px to 240 px and the video reply
+  from 918 px to 240 px; Show more restores them. Video playback, seeking, and
+  expansion still work. Original chat data was not edited.
+- A fresh model-driven media/form request succeeded in one A2UI call. Radio,
+  checkbox, and notes submission produced one readable user message and an
+  acknowledgment; the composer draft was preserved. All three media previews
+  rendered. At 390×844 the rich view measured 330 px with no horizontal overflow.
+- Comparison CTAs remain aligned. Transparent styling also passed in light mode.
+  README screenshots were refreshed with the live renderer and the isolated
+  comparison example. Screenshots of the reported chats remain local QA artifacts.
+- Eleven protocol tests, Node checks, and the media streaming API check pass.
+  `tests/chat-rendering.browser.js` reproduces the old insertion bug and passes
+  with 0.3.1, including duplicate prevention, fallback visibility, transparent
+  styling, hidden metadata titles, offscreen state updates, and overflow remeasurement.
+
 ## Chat-only release (0.3.0)
 
 Verified on **http://localhost:32081**, 2026-09-10 (Europe/Rome), container

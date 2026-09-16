@@ -89,23 +89,26 @@ export const store = createStore("a2uiZero", {
     await this.setContext(chats.selected);
     for (const entry of batch.results || []) {
       const payload = entry.args?.kvps?.a2ui_zero;
+      if (payload) this.ingest(payload);
+      const response = entry.result?.element?.querySelector(".message-agent-response");
+      const body = response?.querySelector(":scope > .message-body");
+      if (!body) continue;
       if (!payload) {
-        const response = entry.result?.element?.querySelector(".message-agent-response");
-        previewAttachments(response, source => this.openMedia(source), entry.args?.kvps?.attachments);
-        continue;
+        previewAttachments(body, source => this.openMedia(source), entry.args?.kvps?.attachments);
+      } else {
+        if (payload.context_id !== chats.selected) continue;
+        let rich = body.querySelector(":scope > .a2ui-response");
+        if (!rich) { rich = document.createElement("div"); rich.className = "a2ui-response"; body.append(rich); }
+        if (rich.dataset.revision !== String(payload.revision)) {
+          rich.dataset.revision = payload.revision;
+          stopMedia(rich);
+          rich.replaceChildren();
+          for (const surface of Object.values(payload.surfaces || {})) {
+            rich.append(this.render(surface, payload.context_id));
+          }
+        }
       }
-      this.ingest(payload);
-      const container = entry.result?.element?.querySelector(".message-agent-response") || entry.result?.element;
-      if (!container || payload.context_id !== chats.selected) continue;
-      let rich = container.querySelector(":scope > .a2ui-response");
-      if (!rich) { rich = document.createElement("div"); rich.className = "a2ui-response"; container.append(rich); }
-      if (rich.dataset.revision === String(payload.revision)) continue;
-      rich.dataset.revision = payload.revision;
-      stopMedia(rich);
-      rich.replaceChildren();
-      for (const surface of Object.values(payload.surfaces || {})) {
-        rich.append(this.render(surface, payload.context_id));
-      }
+      response.__refreshCollapseOverflow?.();
     }
     for (const view of batch.history?.querySelectorAll(".a2ui-surface") || []) {
       if (view.dataset.contextId !== this.contextId) continue;

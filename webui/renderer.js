@@ -42,12 +42,9 @@ export function renderSurface(surface, contextId, { onAction, onMedia }) {
   root.dataset.revision = surface.revision;
   root.dataset.contextId = contextId;
   root.setAttribute("aria-label", surface.title);
-  const header = element("header", "a2ui-heading");
-  header.append(element("span", "a2ui-title", surface.title));
   const version = element("span", "a2ui-caption a2ui-version");
   version.hidden = true;
-  header.append(version);
-  root.append(header);
+  root.append(version);
   const form = element("form", "a2ui-tree");
   form.addEventListener("submit", event => event.preventDefault());
   root.append(form);

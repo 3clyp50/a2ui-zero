@@ -113,9 +113,9 @@ export function createMediaCard(source, { onOpen, caption = "", fit = "contain",
 export function previewAttachments(container, onOpen, attachments = []) {
   if (!container || container.querySelector(".a2ui-response")) return;
   const sources = new Map();
-  const images = new Set([...container.querySelectorAll(".message-body img[src]")]
+  const images = new Set([...container.querySelectorAll(".msg-content img[src]")]
     .map(image => mediaSource(image.getAttribute("src"), "image")?.url));
-  for (const link of container.querySelectorAll(".message-body a[href], .message-body a[data-path]")) {
+  for (const link of container.querySelectorAll(".msg-content a[href], .msg-content a[data-path]")) {
     // Markdown images already have an inline preview and the native image viewer.
     if (link.querySelector("img")) continue;
     let value = link.dataset.path || link.getAttribute("href");
