@@ -8,7 +8,7 @@ from usr.plugins.a2ui_zero.helpers.protocol import action_message
 
 class Surfaces(ApiHandler):
     async def process(self, input: dict, request: Request) -> dict | Response:
-        identifiers = ("action", "context_id", "surface_id", "component_id")
+        identifiers = ("action", "context_id", "surface_id", "component_id", "chat_id")
         if not isinstance(input, dict) or not all(isinstance(input.get(key, ""), str) for key in identifiers):
             return Response(status=400, response="Expected string action and identifiers")
         context = AgentContext.get(input.get("context_id", ""))
@@ -19,10 +19,15 @@ class Surfaces(ApiHandler):
         action, surface_id = input.get("action", "list"), input.get("surface_id", "")
         if action == "list":
             return {"context_id": context.id, **surfaces.get_state(context)}
-        if action == "close":
+        if action in ("close", "started"):
             if not surface_id.startswith(templates.CHAT):
-                return Response(status=400, response="Only suggested chats can be closed")
-            templates.close(context, surface_id)
+                return Response(status=400, response="Only suggested chats can be closed or started")
+            if action == "close":
+                templates.close(context, surface_id)
+            elif AgentContext.get(input.get("chat_id", "")):
+                templates.mark_started(context, surface_id, input["chat_id"])
+            else:
+                return Response(status=404, response="Chat not found")
             save_tmp_chat(context)
             return {"context_id": context.id}
         if action != "prepare_action":

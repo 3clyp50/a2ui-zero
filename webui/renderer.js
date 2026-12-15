@@ -123,21 +123,26 @@ export function renderSurface(surface, contextId, { onAction, onMedia, onSetting
       bind(node, component.steps, update);
       bind(node, component.current, update);
     } else if (kind === "ChatSettings") {
-      node = element("details", "a2ui-settings");
-      const summary = element("summary", "button a2ui-button"), panel = element("div", "a2ui-settings-panel");
+      node = element("div", "a2ui-settings");
+      const trigger = element("button", "button a2ui-button"), panel = element("div", "a2ui-menu");
       const icon = element("x-icon"); icon.setAttribute("name", "settings");
-      summary.append(icon, element("span", "", "Options"));
-      node.append(summary, panel);
-      node.addEventListener("toggle", () => {
-        if (!node.open || panel.childElementCount) return;
-        panel.append(element("span", "a2ui-caption", "Loading…"));
+      trigger.type = "button";
+      trigger.append(icon, element("span", "", "Options"));
+      panel.popover = "auto";
+      panel.setAttribute("role", "dialog");
+      panel.setAttribute("aria-label", "Options for the new chat");
+      trigger.popoverTargetElement = panel;
+      node.append(trigger, panel);
+      panel.addEventListener("beforetoggle", event => {
+        if (event.newState !== "open" || panel.childElementCount) return;
+        panel.append(element("span", "a2ui-menu-row a2ui-menu-label", "Loading…"));
         onSettings?.(panel);
       });
     } else if (kind === "Divider") {
       node = element("hr", "a2ui-divider");
     } else if (kind === "Button") {
       const { name, context } = component.action.event;
-      node = element("button", `button a2ui-button ${component.variant === "primary" ? "a2ui-primary" : ""}`);
+      node = element("button", `button a2ui-button ${component.variant === "primary" ? "confirm" : ""}`);
       node.type = "button";
       const label = element("span");
       bind(label, surface.components[component.child]?.text ?? "Continue", value => { label.textContent = value ?? "Continue"; });

@@ -1,5 +1,36 @@
 # Verification
 
+## Options menu, background chats, accent buttons and progress strip (0.5.0)
+
+Verified on **http://localhost:32081**, 2026-12-15 (Europe/Rome), in Chrome, on saved
+chats. Creating chats and sending messages was intercepted, except for one real start.
+
+- **Start chat** ran a real suggestion in the background. The open chat and an unsent draft
+  stayed as they were, the sidebar showed the new chat running, and the card's link to it
+  worked after a reload.
+- When the new chat could not be created, or its model was not set up, the reason was shown,
+  no empty chat was left and the card stayed open. A link to a deleted chat says so.
+- **Options** opens a menu above the card. Near the top of the screen it opens above the
+  button, then below the card, then in the middle. It stayed on screen at 1280×900,
+  375×812 and 740×360, also with the prompt open. It follows the card while scrolling and
+  hides with it. Escape, a click outside and the button all close it, and Tab moves into it.
+- With three cards open, each menu opened on its own card. Very long preset names are
+  shortened. When the lists cannot be loaded, the menu closes and opening it again retries.
+- A test extension added a switch and a control of its own. Start chat applied the agent
+  profile, preset and switch to the new chat before its first message.
+- Buttons use Agent Zero's `.button` and `.button.confirm`. They are 44 px tall on touch
+  screens, and a suggestion's buttons still share one row at 360 px.
+- **Progress** has no border and sits above the goal bar and the selectors, with icons and
+  text in the same columns. Checked in dark and light mode and at phone width.
+- With 4 to 12 steps, the list showed at most six at 1280 px and four at 768 px and below.
+  It opened with the step before the current one at the top, and never cut a one-line step.
+- `tests/chat-rendering.browser.js` covers the strip's place and length, the accent color,
+  the menu's direction, the folded prompt and the started line. It fails with the 0.4.1 stylesheet, and when the
+  strip's row, its order, its step limit or the menu's direction is broken on purpose.
+- The menu needs CSS anchor positioning. Firefox 161 places it the same way, checked in a
+  copy of the card outside Agent Zero. Browsers without it show the menu in the middle of
+  the screen.
+
 ## Focus rings and phone buttons (0.4.1)
 
 Verified on **http://localhost:32081**, 2026-12-15 (Europe/Rome), on saved chats.

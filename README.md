@@ -10,11 +10,12 @@ Formerly **a2ui-zero**. Everything it did still works, and existing installs upd
 
 ## Three built-in interactions
 
-**Progress.** For work with several real steps, a live list sits just above the
-message box. It collapses when the agent finishes or stops, and goes away with your
-next message.
+**Progress.** For work with several real steps, a live list sits above the goal bar and
+the preset and agent selectors. It shows up to six steps, or four on a phone, and scrolls
+for the rest. It collapses when the agent finishes or stops, and goes away with your next
+message.
 
-![A live list of steps above the message box, with the current step spinning](docs/screenshots/progress.png)
+![A live list of steps above the preset and agent selectors, with the current step spinning](docs/screenshots/progress.png)
 
 **Questions.** When a choice is yours to make, the agent offers options. One tap
 answers a single question; several questions become a short form. You can always type
@@ -24,12 +25,13 @@ numbered list.
 **Suggested chats.** If the agent notices something worth doing outside your request,
 it adds a card below its reply. Nothing starts until you choose:
 
-- **Start chat** opens a new chat with the full instructions already sent.
+- **Start chat** starts a new chat in the background with the full instructions already
+  sent. You stay where you are, and the card becomes a line that links to the new chat.
 - **Do it here** continues in the current chat.
-- **Options** picks the project, agent and model preset for the new chat, and shows
-  the exact prompt that will be sent.
+- **Options** opens a menu with the project, agent profile and model preset for the new
+  chat. **Show prompt** reveals the exact prompt that will be sent.
 
-![A suggested chat with Options, Do it here and Start chat](docs/screenshots/suggestion.png)
+![A suggested chat with its Options menu open above the card](docs/screenshots/suggestion.png)
 
 ## Rich answers
 
@@ -71,13 +73,37 @@ text as composing the layout itself, and always looks the same.
   model turn for every step, the agent adds `"progress": N` beside its next tool call.
 - `ask_user` takes `questions`, each with 2–6 `options`, and ends the turn. Any reply
   closes the question.
-- `suggest_chat` takes `title`, `summary` and `prompt`. Up to three cards stay open
-  per chat; the oldest one makes room for a new one.
+- `suggest_chat` takes `title`, `summary` and `prompt`. Up to three cards stay in a chat.
+  Started ones make room for new ones first, then the oldest.
 - Only the chat's main agent uses them. Subordinates return questions to their superior.
 - Starting a chat, running a suggestion and opening Options are reserved for these
   built-in cards. A layout the agent composes itself cannot use them.
 - Projects, agents and presets are loaded from Agent Zero when you open **Options**.
   They are never sent to the model or saved with the card.
+
+### Add a row to the Options menu
+
+Any plugin can add rows with a script in `extensions/webui/a2ui_chat_options/`:
+
+```javascript
+export default function ({ options, contextId, prompt }) {
+  options.push({
+    id: "quiet",
+    label: "Run quietly",
+    value: false,
+    apply: (newContextId, value) => value && muteChat(newContextId),
+  });
+}
+```
+
+- A true/false `value` draws a switch.
+- `choices: [{ key, label }]` draws a list, and `value` holds the chosen key.
+- `control` takes a DOM element of your own.
+- `apply` runs after the new chat exists and before its first message. If it throws, the
+  new chat is removed and the card stays open.
+
+`options` already holds the built-in rows, so a script can also reorder, change or remove
+them. The menu scrolls if it outgrows the screen.
 
 ## A2UI support
 
@@ -222,7 +248,8 @@ cd /a0 && python -m unittest discover -s usr/plugins/a2ui_zero/tests
 With the installed WebUI open on a test chat, run the DOM regression through
 Playwright CLI: `playwright-cli run-code --filename tests/chat-rendering.browser.js`.
 It checks response containment, action ordering, repeat rendering, fallback
-visibility, unframed styling and the built-in cards without submitting a message.
+visibility, unframed styling, the progress strip's place, the Options menu and the
+built-in cards without submitting a message.
 
 For the streaming API check, run inside the installed Agent Zero framework:
 

@@ -106,6 +106,17 @@ class TemplateTests(unittest.TestCase):
         t.close(self.context, sid); t.close(self.context, sid)
         self.assertNotIn(sid, surfaces.get_state(self.context)["surfaces"])
 
+    def test_started_suggestions_link_to_their_chat_and_make_room_first(self):
+        for number in range(3): t.suggest(self.context, f"Task {number}", "Why", "Full prompt")
+        first, second, third = surfaces.get_state(self.context)["surfaces"]
+        t.mark_started(self.context, second, "chat-1")
+        self.assertEqual(surfaces.get_surface(self.context, second)["data"], {"started": "chat-1"})
+        t.suggest(self.context, "Task 3", "Why", "Full prompt")
+        self.assertEqual(list(surfaces.get_state(self.context)["surfaces"])[:2], [first, third])
+        before = surfaces.get_state(self.context)["revision"]
+        t.mark_started(self.context, second, "chat-1")
+        self.assertEqual(surfaces.get_state(self.context)["revision"], before)
+
     def test_reset_clears_surfaces_but_advances_the_revision(self):
         t.suggest(self.context, "Task", "Why", "Prompt")
         before = self.context.output_data[surfaces.REVISION_KEY]

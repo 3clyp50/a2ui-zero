@@ -1,0 +1,19 @@
+<script type="module">
+  import { store } from "/plugins/a2ui_zero/webui/store.js";
+</script>
+
+<div x-data>
+  <template x-if="$store.a2uiZero?.progress">
+    <details class="a2ui-progress" :class="{ 'is-live': $store.a2uiZero.live }"
+             x-data="{ open: $store.a2uiZero.live }" :open="open" @toggle="open = $el.open"
+             x-init="$watch('$store.a2uiZero.live', (now, before) => { if (now !== before) open = now; })">
+      <summary>
+        <x-icon name="checklist" aria-hidden="true"></x-icon>
+        <span class="a2ui-progress-count" x-text="$store.a2uiZero.progressCount"></span>
+        <span class="a2ui-progress-text" x-text="open ? $store.a2uiZero.progressTitle : $store.a2uiZero.progressStep"></span>
+        <x-icon class="a2ui-chevron" name="expand_more" aria-hidden="true"></x-icon>
+      </summary>
+      <div class="a2ui-progress-body" x-effect="$store.a2uiZero.renderProgress($el)"></div>
+    </details>
+  </template>
+</div>

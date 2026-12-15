@@ -166,11 +166,19 @@ def suggest(context, title, summary, prompt):
     with lock:
         state = get_state(context)
         sid = f"{CHAT}{state['revision'] + 1}"
-        open_cards = sorted((s for s in state["surfaces"] if s.startswith(CHAT)), key=lambda s: int(s[len(CHAT):]))
-        expired = open_cards[:max(0, len(open_cards) + 1 - MAX_SUGGESTIONS)]
+        cards = [s for s in state["surfaces"] if s.startswith(CHAT)] # started ones make room first, then the oldest
+        cards.sort(key=lambda s: ("started" not in state["surfaces"][s]["data"], int(s[len(CHAT):])))
+        expired = cards[:max(0, len(cards) + 1 - MAX_SUGGESTIONS)]
         messages = [envelope("deleteSurface", surfaceId=old) for old in expired]
         update(context, messages + build(context, sid, components), title, hosted=True)
         context.set_data(PENDING_KEY, (context.get_data(PENDING_KEY) or []) + [sid])
+
+
+def mark_started(context, sid, chat_id):
+    """Keep the card as a link to the chat it started."""
+    with lock:
+        if get_surface(context, sid):
+            update(context, [envelope("updateDataModel", surfaceId=sid, path="/", value={"started": chat_id})], hosted=True)
 
 
 # --- turn lifecycle ----------------------------------------------------------

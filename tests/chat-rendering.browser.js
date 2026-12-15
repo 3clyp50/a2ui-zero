@@ -68,7 +68,10 @@ async (page) => {
         const container = response();
         container.classList.add("message-container");
         const surface = { id, title: id, revision: 0, data, components: Object.fromEntries(components.map(c => [c.id, c])) };
-        container.querySelector(".message-body").append(store.render(surface, context));
+        const rich = document.createElement("div");
+        rich.className = "a2ui-response";
+        rich.append(store.render(surface, context));
+        container.querySelector(".message-body").append(rich);
         return container;
       };
       const steps = card("steps_check", [{ id: "root", component: "Steps", steps: { path: "/steps" }, current: { path: "/current" } }],
@@ -83,6 +86,17 @@ async (page) => {
       assert(question.querySelector(".a2ui-version").textContent === "Answered", "Answered question is not marked");
       assert(question.querySelector("button").disabled, "Answered question still accepts clicks");
       assert(getComputedStyle(suggestion).display === "none", "Closed suggestion is still visible");
+      const begun = card("a0_chat_1", [button("start_chat", "Prompt"), label("Start chat"), { id: "title", component: "Text", text: "Fix it" }]);
+      const saved = store.surfaces;
+      try {
+        store.surfaces = { ...saved, a0_chat_1: { id: "a0_chat_1", revision: 1, data: { started: "missing" }, components: { title: { text: "Fix it" } } } };
+        store.markReplaced(fixture);
+        store.markReplaced(fixture);
+        const line = begun.querySelector(".is-started");
+        assert([...line.children].slice(1).map(node => node.textContent).join(" ") === "Started Fix it Open chat", "Started suggestion does not link to its chat");
+        assert(getComputedStyle(begun).display !== "none" && getComputedStyle(line).borderTopWidth === "0px", "Started suggestion is hidden or framed");
+        assert(getComputedStyle(begun.querySelector(".msg-content")).display === "none", "Fallback duplicates the started suggestion");
+      } finally { store.surfaces = saved; }
       return "Response containment, ordering, replay, fallback, titles, transparent styling and built-in cards passed";
     } finally {
       store.stopMedia(fixture);
@@ -90,11 +104,79 @@ async (page) => {
     }
   });
 
-  // Phone layout and focus rings depend on the real transcript width and message wrapper.
+  // The strip has a row of its own above the goal bar and the selectors, and the Options menu opens upward.
+  await page.evaluate(async () => {
+    const { store } = await import("/plugins/a2ui_zero/webui/store.js");
+    const assert = (condition, message) => { if (!condition) throw new Error(message); };
+    const box = selector => document.querySelector(selector).getBoundingClientRect();
+    const goalBar = Alpine.store("goalBar"), { surfaces } = store, goal = goalBar?.goal;
+    const text = (id, value) => ({ id, component: "Text", text: value });
+    const suggestion = store.render({ id: "a0_chat_0", title: "check", revision: 0, data: {}, components: Object.fromEntries([
+      { id: "root", component: "Row", children: ["settings", "start"] }, { id: "settings", component: "ChatSettings" }, text("label", "Start chat"),
+      { id: "start", component: "Button", child: "label", variant: "primary", action: { event: { name: "start_chat", context: { message: "Prompt" } } } },
+    ].map(c => [c.id, c])) }, Alpine.store("chats").selected);
+    suggestion.style.cssText = "position: fixed; left: 20px; top: 50%";
+    document.body.append(suggestion);
+    try {
+      store.surfaces = { ...surfaces, a0_progress: { id: "a0_progress", title: "Progress", revision: 1, data: { title: "Check", steps: ["a", "b"], current: 1, active: false },
+        components: { root: { id: "root", component: "Steps", steps: { path: "/steps" }, current: { path: "/current" } } } } };
+      if (goalBar) goalBar.goal = { objective: "Check", status: "active" };
+      await new Promise(resolve => setTimeout(resolve, 200));
+      const strip = box(".a2ui-progress");
+      assert(strip.bottom <= box(".model-switcher-root").top && strip.bottom <= box("#input-section").top, "Progress is not above the selectors");
+      if (goalBar) assert(strip.bottom <= box(".goal-strip").top && box(".goal-strip").width === strip.width, "Progress does not line up above the goal bar");
+      assert(getComputedStyle(document.querySelector(".a2ui-progress")).borderTopWidth === "0px", "Progress has a border");
+      const probe = document.createElement("i");
+      probe.style.color = "var(--color-highlight)";
+      suggestion.append(probe);
+      assert(getComputedStyle(suggestion.querySelector("[data-component-id=start]")).backgroundColor === getComputedStyle(probe).color, "Start chat does not use the accent color");
+      suggestion.querySelector(".a2ui-settings > button").click();
+      for (let wait = 0; wait < 50 && !suggestion.querySelector(".a2ui-prompt"); wait++) await new Promise(resolve => setTimeout(resolve, 100));
+      const menu = suggestion.querySelector(".a2ui-menu:popover-open");
+      assert(menu?.getBoundingClientRect().bottom <= suggestion.getBoundingClientRect().top, "Options does not open above its card");
+      const prompt = menu.querySelector("details"), label = prompt.querySelector(".a2ui-menu-label");
+      assert(!prompt.open && label.textContent === "Show prompt", "The prompt is not folded at first");
+      prompt.querySelector("summary").click();
+      await new Promise(resolve => setTimeout(resolve, 100));
+      assert(prompt.open && label.textContent === "Hide prompt", "Show prompt does not open the prompt");
+      assert(["project", "agent"].every(id => menu.querySelector(`[data-option=${id}] select`)), "Options are missing");
+    } finally {
+      store.surfaces = surfaces;
+      if (goalBar) goalBar.goal = goal;
+      suggestion.remove();
+    }
+  });
+
+  // Long plans show a few whole steps and scroll to the current one.
   const viewport = page.viewportSize();
+  try {
+    for (const [width, visible] of [[1280, 6], [375, 4]]) {
+      await page.setViewportSize({ width, height: 812 });
+      await page.waitForTimeout(600); // the transcript animates its padding
+      await page.evaluate(async visible => {
+        const { store } = await import("/plugins/a2ui_zero/webui/store.js");
+        const { surfaces } = store, steps = Array.from({ length: 12 }, (_, index) => `Step ${index + 1}`);
+        try {
+          store.surfaces = { ...surfaces, a0_progress: { id: "a0_progress", title: "Progress", revision: -visible, data: { title: "Check", steps, current: 5, active: false },
+            components: { root: { id: "root", component: "Steps", steps: { path: "/steps" }, current: { path: "/current" } } } } };
+          await new Promise(resolve => setTimeout(resolve, 100));
+          document.querySelector(".a2ui-progress").open = true;
+          await new Promise(resolve => setTimeout(resolve, 100));
+          const body = document.querySelector(".a2ui-progress-body"), edge = body.getBoundingClientRect();
+          store.renderProgress(body);
+          await new Promise(resolve => setTimeout(resolve, 200));
+          const shown = [...body.querySelectorAll("li")].filter(step => { const box = step.getBoundingClientRect(); return box.bottom > edge.top + 1 && box.top < edge.bottom - 1; });
+          if (shown.length !== visible || shown[0].lastChild.textContent !== "Step 4") throw new Error(`Progress shows ${shown.length} steps from "${shown[0]?.lastChild.textContent}" at ${innerWidth}px`);
+        } finally { store.surfaces = surfaces; }
+      }, visible);
+    }
+  } finally { if (viewport) await page.setViewportSize(viewport); }
+
+  // Phone layout and focus rings depend on the real transcript width and message wrapper.
   try {
     for (const width of [375, 360]) {
       await page.setViewportSize({ width, height: 812 });
+      await page.waitForTimeout(600); // the transcript animates its padding
       await page.evaluate(async () => {
         const { store } = await import("/plugins/a2ui_zero/webui/store.js");
         const text = (id, value) => ({ id, component: "Text", text: value });
@@ -102,8 +184,8 @@ async (page) => {
           variant: id === "start" ? "primary" : "borderless", action: { event: { name, context: { message: label } } } }];
         const draw = (id, components) => {
           const message = document.createElement("div");
-          message.className = "message message-agent-response message-collapsible";
-          message.innerHTML = '<div class="message-body message-collapse-content"><div class="a2ui-response"></div></div>';
+          message.className = "message-group message-group-left";
+          message.innerHTML = '<div class="message-container ai-container"><div class="message message-default message-ai message-collapsible"><div class="message-body message-collapse-content"><div class="a2ui-response"></div></div></div></div>';
           message.querySelector(".a2ui-response").append(store.render({ id, title: id, revision: 0, data: {},
             components: Object.fromEntries(components.map(c => [c.id, c])) }, Alpine.store("chats").selected));
           document.getElementById("chat-history").append(message);
@@ -132,5 +214,5 @@ async (page) => {
       });
     }
   } finally { if (viewport) await page.setViewportSize(viewport); }
-  return `${result}; focus rings and phone layout passed`;
+  return `${result}; strip placement and length, Options menu, focus rings and phone layout passed`;
 }

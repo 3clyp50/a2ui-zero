@@ -1,7 +1,7 @@
 name: a2ui_zero
 title: Interactions
 description: Follow the agent's steps, answer its questions with a click, and start suggested tasks in new chats. Plus rich cards, forms, images, audio and video in chat.
-version: 0.4.1
+version: 0.5.0
 settings_sections: []
 per_project_config: false
 per_agent_config: false

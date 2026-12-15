@@ -37,7 +37,8 @@ export const store = createStore("a2uiZero", {
     if (!surface) return;
     element.replaceChildren(this.render(Alpine.raw(surface), this.contextId));
     const current = element.querySelector("[aria-current]");
-    if (current) element.scrollTop = current.offsetTop - element.clientHeight / 2;
+    const first = current?.previousElementSibling || current; // the step before it stays in view for context
+    if (first) element.scrollTop = first.offsetTop - element.querySelector("li").offsetTop;
   },
 
   async sync(contextId, revision = 0) {
@@ -86,12 +87,16 @@ export const store = createStore("a2uiZero", {
       });
       if (contextId !== chats.selected) throw new Error("The chat changed before this choice could be sent.");
       const { event, message } = result;
+      const target = { context_id: contextId, surface_id: surface.id };
       if (event === "start_chat") {
-        if (!await startChat(key, message)) return;
-      } else if (event !== "dismiss") {
-        await globalThis.sendMessage({ message, context: contextId, attachments: [], preserveInput: true });
+        await callJsonApi(endpoint, { action: "started", chat_id: await startChat(key, contextId, message), ...target });
+        await this.refresh();
+        // The button that had focus is gone; keep keyboard users on the card.
+        if (document.activeElement === document.body) document.querySelector(`.is-started[data-surface-id="${surface.id}"] button`)?.focus({ preventScroll: true });
+        return;
       }
-      if (event !== "user_message") await callJsonApi(endpoint, { action: "close", context_id: contextId, surface_id: surface.id });
+      if (event !== "dismiss") await globalThis.sendMessage({ message, context: contextId, attachments: [], preserveInput: true });
+      if (event !== "user_message") await callJsonApi(endpoint, { action: "close", ...target });
     } catch (error) { toastFrontendError(error.message, "Interactions"); }
     finally { sending.delete(key); }
   },
@@ -103,11 +108,26 @@ export const store = createStore("a2uiZero", {
       onSettings: panel => fillSettings(panel, `${contextId}:${surface.id}`, contextId,
         surface.components.start.action.event.context.message)
         .catch(error => {
-          panel.replaceChildren();
-          panel.parentElement.open = false; // opening it again retries
+          panel.replaceChildren(); // opening it again retries
+          panel.hidePopover();
           toastFrontendError(error.message, "Interactions");
         }),
     });
+  },
+
+  renderStarted(view, surface) {
+    if (view.classList.contains("is-started")) return;
+    const part = (tag, className, text) => Object.assign(document.createElement(tag), { className, textContent: text });
+    const icon = part("x-icon", "", ""), open = part("button", "text-button", "Open chat");
+    icon.setAttribute("name", "check_circle");
+    open.type = "button";
+    open.addEventListener("click", () => {
+      const { started } = surface.data;
+      if (chats.contexts.some(({ id }) => id === started)) void chats.selectChat(started);
+      else toastFrontendError("That chat has been deleted.", "Interactions");
+    });
+    view.classList.add("is-started");
+    view.replaceChildren(icon, part("span", "a2ui-started-label", "Started"), part("span", "a2ui-started-title", surface.components.title.text), open);
   },
 
   openMedia(source) {
@@ -156,6 +176,7 @@ export const store = createStore("a2uiZero", {
     for (const view of history?.querySelectorAll(".a2ui-surface") || []) {
       if (view.dataset.contextId !== this.contextId) continue;
       const latest = this.surfaces[view.dataset.surfaceId];
+      if (latest?.data.started) { this.renderStarted(view, latest); continue; }
       if (latest?.revision === Number(view.dataset.revision)) continue;
       const version = view.querySelector(".a2ui-version");
       version.hidden = false;
