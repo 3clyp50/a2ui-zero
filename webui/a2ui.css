@@ -104,8 +104,8 @@
 .a2ui-progress-body { position: relative; max-height: min(14rem, 30vh); overflow-y: auto; padding: 0 var(--spacing-sm) var(--spacing-sm); }
 .a2ui-progress-body .a2ui-surface { margin: 0; }
 
-/* Open cards are controls, so the transcript never folds them away. */
-.message.message-collapsible:has(.a2ui-surface[data-surface-id^="a0_"]:not(.is-replaced)) .message-collapse-content { max-height: none !important; }
+/* Open cards are controls, so the transcript never folds them away or clips their focus rings. */
+.message.message-collapsible:has(.a2ui-surface[data-surface-id^="a0_"]:not(.is-replaced)) .message-collapse-content { max-height: none !important; overflow: visible; }
 .message.message-collapsible:has(.a2ui-surface[data-surface-id^="a0_"]:not(.is-replaced)) .expand-btn { display: none; }
 .message.message-collapsible:has(.a2ui-surface[data-surface-id^="a0_"]:not(.is-replaced)) .message-collapse-content::after { display: none; }
 
@@ -124,3 +124,8 @@
 .a2ui-surface[data-surface-id^="a0_chat_"] .a2ui-row > .a2ui-settings[open] { flex: 1 0 100%; }
 .a2ui-settings-panel { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: var(--spacing-sm); padding-block: var(--spacing-sm); }
 .a2ui-prompt { grid-column: 1 / -1; max-height: 8rem; overflow-y: auto; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (max-width: 600px) { /* one row of buttons down to 360px, clear of the floating scroll controls on the right */
+  .a2ui-surface[data-surface-id^="a0_chat_"] { padding-inline-start: var(--spacing-sm); }
+  .a2ui-surface[data-surface-id^="a0_chat_"] .a2ui-row { column-gap: var(--spacing-xs); }
+  .a2ui-surface[data-surface-id^="a0_chat_"] .a2ui-button:not(.a2ui-dismiss) { padding-inline: .4rem; }
+}

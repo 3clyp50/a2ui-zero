@@ -2,7 +2,7 @@
 // Open the installed WebUI and select a test chat first.
 async (page) => {
   await page.waitForFunction(() => window.Alpine?.store("chats")?.selected);
-  return page.evaluate(async () => {
+  const result = await page.evaluate(async () => {
     const { store } = await import("/plugins/a2ui_zero/webui/store.js");
     const context = Alpine.store("chats").selected;
     const fixture = document.createElement("div");
@@ -89,4 +89,48 @@ async (page) => {
       fixture.remove();
     }
   });
+
+  // Phone layout and focus rings depend on the real transcript width and message wrapper.
+  const viewport = page.viewportSize();
+  try {
+    for (const width of [375, 360]) {
+      await page.setViewportSize({ width, height: 812 });
+      await page.evaluate(async () => {
+        const { store } = await import("/plugins/a2ui_zero/webui/store.js");
+        const text = (id, value) => ({ id, component: "Text", text: value });
+        const button = (id, name, label) => [text(`${id}_label`, label), { id, component: "Button", child: `${id}_label`,
+          variant: id === "start" ? "primary" : "borderless", action: { event: { name, context: { message: label } } } }];
+        const draw = (id, components) => {
+          const message = document.createElement("div");
+          message.className = "message message-agent-response message-collapsible";
+          message.innerHTML = '<div class="message-body message-collapse-content"><div class="a2ui-response"></div></div>';
+          message.querySelector(".a2ui-response").append(store.render({ id, title: id, revision: 0, data: {},
+            components: Object.fromEntries(components.map(c => [c.id, c])) }, Alpine.store("chats").selected));
+          document.getElementById("chat-history").append(message);
+          return message;
+        };
+        const question = draw("a0_question", [{ id: "root", component: "Column", children: ["a", "b"] },
+          ...button("a", "user_message", "First"), ...button("b", "user_message", "Second")]);
+        const suggestion = draw("a0_chat_0", [{ id: "root", component: "Card", child: "actions" }, { id: "settings", component: "ChatSettings" },
+          { id: "actions", component: "Row", justify: "end", children: ["settings", "here", "start"] },
+          ...button("here", "run_here", "Do it here"), ...button("start", "start_chat", "Start chat")]);
+        try {
+          const option = question.querySelector("button");
+          option.focus({ focusVisible: true });
+          const style = getComputedStyle(option), box = option.getBoundingClientRect();
+          const ring = parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
+          let clip = option.parentElement;
+          while (getComputedStyle(clip).overflowX === "visible") clip = clip.parentElement;
+          const edge = clip.getBoundingClientRect();
+          if (style.outlineStyle === "none" || box.left - ring < edge.left || box.right + ring > edge.right) throw new Error(`Focus ring is clipped at ${innerWidth}px`);
+          const rows = new Set([...suggestion.querySelector("[data-component-id=actions]").children].map(node => Math.round(node.getBoundingClientRect().top)));
+          if (rows.size !== 1) throw new Error(`Suggestion buttons wrap at ${innerWidth}px`);
+          const controls = document.getElementById("chat-nav-buttons")?.getBoundingClientRect();
+          const start = suggestion.querySelector("[data-component-id=start]").getBoundingClientRect();
+          if (controls?.width && start.right > controls.left) throw new Error(`Scroll controls cover Start chat at ${innerWidth}px`);
+        } finally { question.remove(); suggestion.remove(); }
+      });
+    }
+  } finally { if (viewport) await page.setViewportSize(viewport); }
+  return `${result}; focus rings and phone layout passed`;
 }

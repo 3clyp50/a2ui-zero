@@ -1,5 +1,19 @@
 # Verification
 
+## Focus rings and phone buttons (0.4.1)
+
+Verified on **http://localhost:32081**, 2026-12-15 (Europe/Rome), on saved chats.
+
+- The focus ring around a question's options was cut off where the options touch the
+  edge of the message. Open built-in cards no longer clip their content.
+- A suggestion's three buttons needed 301 px and had 283 px on a 375 px screen, so
+  Start chat wrapped. They now share one row at 375 px and 360 px, clear of the chat's
+  floating scroll controls. Narrower screens can still wrap. The layout above 600 px is
+  unchanged.
+- Answered questions still fold behind Show more.
+- `tests/chat-rendering.browser.js` covers both. It fails with the 0.4.0 stylesheet and
+  with either fix removed.
+
 ## Interactions (0.4.0)
 
 Verified on **http://localhost:32081**, 2026-12-15 (Europe/Rome), in fresh chats with
