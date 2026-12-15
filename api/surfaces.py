@@ -1,7 +1,9 @@
 from agent import AgentContext
 from helpers.api import ApiHandler, Request, Response
+from helpers.persist_chat import save_tmp_chat
 from helpers.plugins import get_enabled_plugins
-from usr.plugins.a2ui_zero.helpers.protocol import STATE_KEY, action_message
+from usr.plugins.a2ui_zero.helpers import surfaces, templates
+from usr.plugins.a2ui_zero.helpers.protocol import action_message
 
 
 class Surfaces(ApiHandler):
@@ -13,19 +15,27 @@ class Surfaces(ApiHandler):
         if context is None:
             return Response(status=404, response="Chat not found")
         if "a2ui_zero" not in get_enabled_plugins(context.get_agent()):
-            return Response(status=403, response="a2ui-zero is disabled")
-        state = context.get_data(STATE_KEY) or {"revision": 0, "surfaces": {}}
-        if input.get("action", "list") == "list":
-            return {"context_id": context.id, **state}
-        if input.get("action") != "prepare_action":
+            return Response(status=403, response="Interactions is disabled")
+        action, surface_id = input.get("action", "list"), input.get("surface_id", "")
+        if action == "list":
+            return {"context_id": context.id, **surfaces.get_state(context)}
+        if action == "close":
+            if not surface_id.startswith(templates.CHAT):
+                return Response(status=400, response="Only suggested chats can be closed")
+            templates.close(context, surface_id)
+            save_tmp_chat(context)
+            return {"context_id": context.id}
+        if action != "prepare_action":
             return Response(status=400, response="Unknown action")
         if type(input.get("revision")) is not int:
             return Response(status=400, response="Expected a numeric revision")
-        surface = state["surfaces"].get(input.get("surface_id", ""))
+        surface = surfaces.get_surface(context, surface_id)
         if not surface or surface["revision"] != input.get("revision"):
             return Response(status=409, response="This view has changed. Use the latest response in chat.")
+        component_id = input.get("component_id", "")
         try:
-            message = action_message(surface, input.get("component_id", ""), input.get("values", {}))
+            message = action_message(surface, component_id, input.get("values", {}))
         except (ValueError, TypeError) as exc:
             return Response(status=400, response=str(exc))
-        return {"message": message, "context_id": context.id}
+        return {"message": message, "context_id": context.id,
+                "event": surface["components"][component_id]["action"]["event"]["name"]}

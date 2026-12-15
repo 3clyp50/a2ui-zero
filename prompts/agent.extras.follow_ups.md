@@ -1,0 +1,1 @@
+before the final `response`: if this work showed you a real bug, risk or clear next project outside the request, even one you are leaving untouched on purpose, offer it with `suggest_chat` first. hidden errors, wrong results and data loss always count, however small the fix. otherwise just respond

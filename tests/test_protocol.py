@@ -150,6 +150,27 @@ class ProtocolTests(unittest.TestCase):
         next(c for c in nodes if c["id"] == "date")["value"] = {"path":"/destination/date"}
         with self.assertRaises(ValueError): p.apply_messages(None, args["messages"])
 
+    def test_chat_controls_are_reserved_for_built_in_cards(self):
+        button = {"id": "root", "component": "Button", "child": "label",
+                  "action": {"event": {"name": "start_chat", "context": {"message": "Go"}}}}
+        label = {"id": "label", "component": "Text", "text": "Go"}
+        for nodes in ([button, label], [{"id": "root", "component": "ChatSettings"}]):
+            for sid, hosted in (("card", False), ("a0_card", False), ("card", True)):
+                with self.assertRaises(ValueError):
+                    p.apply_messages(None, [envelope("createSurface", surfaceId=sid, catalogId=p.CATALOG),
+                                            envelope("updateComponents", surfaceId=sid, components=nodes)], hosted=hosted)
+            state, _, _ = p.apply_messages(None, [envelope("createSurface", surfaceId="a0_card", catalogId=p.CATALOG),
+                                                  envelope("updateComponents", surfaceId="a0_card", components=nodes)], hosted=True)
+            for change in (envelope("deleteSurface", surfaceId="a0_card"),
+                           envelope("updateDataModel", surfaceId="a0_card", path="/", value={})):
+                with self.assertRaises(ValueError): p.apply_messages(state, [change])
+
+    def test_steps_accept_values_and_bindings(self):
+        for steps, current in ((["a", "b"], 2), ({"path": "/steps"}, {"path": "/current"})):
+            p.apply_messages(None, [envelope("createSurface", surfaceId="s", catalogId=p.CATALOG),
+                envelope("updateComponents", surfaceId="s", components=[{"id": "root", "component": "Steps", "steps": steps, "current": current}]),
+                envelope("updateDataModel", surfaceId="s", path="/", value={"steps": ["a", "b"], "current": 1})])
+
 
 if __name__ == "__main__":
     unittest.main()

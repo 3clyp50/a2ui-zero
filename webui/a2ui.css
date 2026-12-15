@@ -59,3 +59,68 @@
 @media (max-width: 600px) {
   .a2ui-row > * { flex-basis: 100%; }
 }
+
+/* Choices and descriptions */
+.a2ui-button > .a2ui-caption, .a2ui-option .a2ui-caption { display: block; font-weight: 400; }
+.a2ui-surface[data-surface-id="a0_question"] { max-width: 40rem; }
+.a2ui-surface[data-surface-id="a0_question"] .a2ui-column { gap: var(--spacing-xs); }
+.a2ui-surface[data-surface-id="a0_question"] .a2ui-column > .a2ui-button:not(.a2ui-primary) {
+  display: block; width: 100%; text-align: start; font-weight: 500;
+  padding: var(--spacing-sm); background: transparent; color: var(--color-text); border: 1px solid var(--color-border);
+}
+.a2ui-surface[data-surface-id="a0_question"] .a2ui-button:not(.a2ui-primary):hover:enabled { background: var(--color-background-hover); }
+.a2ui-surface[data-surface-id="a0_question"] .a2ui-primary { align-self: flex-start; margin-block-start: var(--spacing-sm); }
+.a2ui-surface[data-surface-id="a0_question"] .a2ui-field + .a2ui-field { margin-block-start: var(--spacing-sm); }
+.a2ui-surface[data-surface-id="a0_question"] h3.a2ui-text { margin-block-end: var(--spacing-xs); }
+.a2ui-surface.is-replaced .a2ui-button:disabled { cursor: default; }
+.a2ui-surface.is-replaced [data-component-id="hint"] { display: none; }
+
+/* Steps */
+.a2ui-steps { display: flex; flex-direction: column; gap: var(--spacing-xs); margin: 0; padding: 0; list-style: none; }
+.a2ui-step { display: flex; align-items: flex-start; gap: var(--spacing-sm); font-size: var(--font-size-smaller); line-height: 1.4; overflow-wrap: anywhere; }
+.a2ui-step[data-state="done"], .a2ui-step[data-state="pending"] { color: var(--color-text-muted); }
+.a2ui-step[data-state="current"] { font-weight: 500; }
+.a2ui-step-mark { flex: 0 0 1rem; min-width: 0; height: 1rem; margin-block-start: .13em; display: grid; place-items: center; border-radius: 50%; border: 1.5px solid var(--color-text-muted); }
+.a2ui-step-mark x-icon { font-size: 1rem; }
+.a2ui-step[data-state="done"] .a2ui-step-mark { border-color: transparent; }
+.a2ui-step[data-state="pending"] .a2ui-step-mark { border-style: dashed; opacity: .7; }
+.is-live .a2ui-step[data-state="current"] .a2ui-step-mark { border-color: var(--color-border); border-block-start-color: var(--color-text); animation: a2ui-spin 1s linear infinite; }
+@keyframes a2ui-spin { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) { .is-live .a2ui-step[data-state="current"] .a2ui-step-mark { animation-duration: 4s; } }
+
+/* Progress above the composer */
+.a2ui-dock { width: 100%; }
+.a2ui-dock:not(:has(.a2ui-progress)) { display: none; }
+.a2ui-progress { color: var(--color-text); font-family: var(--font-family-main); border: 1px solid var(--color-border); border-radius: var(--border-radius-sm); margin-block-start: var(--spacing-xs); }
+.a2ui-progress summary { display: flex; align-items: center; gap: var(--spacing-xs); padding: var(--spacing-xs) var(--spacing-sm); cursor: pointer; list-style: none; font-size: var(--font-size-smaller); }
+.a2ui-progress summary::-webkit-details-marker, .a2ui-settings summary::-webkit-details-marker { display: none; }
+.a2ui-progress summary:focus-visible { outline: 2px solid var(--color-text-muted); outline-offset: -2px; border-radius: inherit; }
+.a2ui-progress summary .a2ui-caption { flex: 0 0 auto; margin-inline-start: auto; font-variant-numeric: tabular-nums; }
+.a2ui-chevron { flex: 0 0 auto; font-size: 1.1rem; transition: transform .15s ease; }
+.a2ui-progress[open] .a2ui-chevron { transform: rotate(90deg); }
+.a2ui-progress-title, .a2ui-progress-now { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.a2ui-progress[open] .a2ui-progress-title { white-space: normal; }
+.a2ui-progress[open] .a2ui-progress-now, .a2ui-progress:not([open]) .a2ui-progress-title { display: none; }
+.a2ui-progress-body { position: relative; max-height: min(14rem, 30vh); overflow-y: auto; padding: 0 var(--spacing-sm) var(--spacing-sm); }
+.a2ui-progress-body .a2ui-surface { margin: 0; }
+
+/* Open cards are controls, so the transcript never folds them away. */
+.message.message-collapsible:has(.a2ui-surface[data-surface-id^="a0_"]:not(.is-replaced)) .message-collapse-content { max-height: none !important; }
+.message.message-collapsible:has(.a2ui-surface[data-surface-id^="a0_"]:not(.is-replaced)) .expand-btn { display: none; }
+.message.message-collapsible:has(.a2ui-surface[data-surface-id^="a0_"]:not(.is-replaced)) .message-collapse-content::after { display: none; }
+
+/* Suggested chats */
+.a2ui-surface[data-surface-id^="a0_chat_"] { max-width: 40rem; padding: var(--spacing-sm) var(--spacing-md); border: 1px solid var(--color-border); border-radius: var(--border-radius-sm); }
+.message-container:has(.a2ui-surface.is-replaced[data-surface-id^="a0_chat_"]) { display: none; }
+.message:has(.a2ui-surface[data-surface-id^="a0_chat_"]) .step-action-buttons { display: none; }
+.a2ui-surface[data-surface-id^="a0_chat_"] .a2ui-row { gap: var(--spacing-xs) var(--spacing-sm); align-items: center; }
+.a2ui-surface[data-surface-id^="a0_chat_"] .a2ui-row > * { flex: 0 1 auto; }
+.a2ui-surface[data-surface-id^="a0_chat_"] .a2ui-row > h3 { flex: 1; }
+.a2ui-surface[data-surface-id^="a0_chat_"] .a2ui-button { min-height: 2.25rem; padding: var(--spacing-xs) var(--spacing-sm); }
+.a2ui-surface .a2ui-button.a2ui-dismiss { display: grid; place-items: center; min-height: 2rem; width: 2rem; padding: 0; background: none; border: 0; color: var(--color-text-muted); }
+.a2ui-settings { margin-inline-end: auto; }
+.a2ui-surface .a2ui-settings > summary { display: inline-flex; align-items: center; gap: var(--spacing-xs); width: fit-content; list-style: none; }
+.a2ui-settings > summary x-icon { font-size: 1.1rem; }
+.a2ui-surface[data-surface-id^="a0_chat_"] .a2ui-row > .a2ui-settings[open] { flex: 1 0 100%; }
+.a2ui-settings-panel { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: var(--spacing-sm); padding-block: var(--spacing-sm); }
+.a2ui-prompt { grid-column: 1 / -1; max-height: 8rem; overflow-y: auto; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }

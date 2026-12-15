@@ -15,6 +15,7 @@ from referencing import Registry, Resource
 
 CATALOG = "urn:a2ui-zero:catalog:1"
 STATE_KEY = "a2ui_zero"
+HOST_PREFIX = "a0_"  # surfaces built from this plugin's templates, never by the agent
 INPUTS = {"TextField", "CheckBox", "ChoicePicker", "DateTimeInput", "Slider"}
 BAD_KEYS = {"__proto__", "prototype", "constructor"}
 ID = re.compile(r"^[A-Za-z0-9_-]{1,48}$")
@@ -172,6 +173,7 @@ def safe_url(value):
 
 def validate_surface(surface):
     components = surface["components"]
+    hosted = surface["id"].startswith(HOST_PREFIX)
     if len(components) > 160:
         raise ValueError("A surface supports at most 160 components")
     visits = 0
@@ -192,6 +194,9 @@ def validate_surface(surface):
         if not ID.fullmatch(component["id"]) or component["id"] in BAD_KEYS:
             raise ValueError("Component IDs use 1–48 letters, digits, underscores or hyphens")
         kind = component["component"]
+        event = component["action"]["event"]["name"] if kind == "Button" else "user_message"
+        if not hosted and (kind == "ChatSettings" or event != "user_message"):
+            raise ValueError("Chat controls are reserved for built-in cards; buttons use user_message")
         for value in component.values():
             if isinstance(value, dict) and "path" in value:
                 pointer(value["path"])
@@ -238,7 +243,8 @@ def visible_components(surface):
     return found
 
 
-def apply_messages(state, messages, title=""):
+def apply_messages(state, messages, title="", hosted=False):
+    """Apply envelopes atomically. Only built-in templates pass hosted=True."""
     if not isinstance(messages, list) or not 1 <= len(messages) <= 64:
         raise ValueError("messages must contain 1–64 A2UI envelopes")
     if not isinstance(title, str) or len(title) > 120:
@@ -262,6 +268,8 @@ def apply_messages(state, messages, title=""):
         sid = payload["surfaceId"]
         if not ID.fullmatch(sid) or sid in BAD_KEYS:
             raise ValueError("surfaceId uses 1–48 letters, digits, underscores or hyphens")
+        if sid.startswith(HOST_PREFIX) != hosted:
+            raise ValueError(f"Surface IDs starting with {HOST_PREFIX} are reserved for built-in cards")
         surfaces = result["surfaces"]
         if kind == "createSurface":
             if payload["catalogId"] != CATALOG:
@@ -292,7 +300,9 @@ def apply_messages(state, messages, title=""):
             surface["data"] = write(surface["data"], payload.get("path", "/"), payload.get("value", MISSING))
         surface["revision"] = result["revision"]
         changed.add(sid)
-    if len(result["surfaces"]) > 16 or len(json.dumps(result).encode()) > 500_000:
+    # Built-in cards are small and few, and their turn hooks must never block a message.
+    agent_surfaces = sum(not sid.startswith(HOST_PREFIX) for sid in result["surfaces"])
+    if not hosted and (agent_surfaces > 16 or len(json.dumps(result).encode()) > 500_000):
         raise ValueError("A chat supports up to 16 surfaces and 500 KB of UI state")
     for sid in changed:
         validate_surface(result["surfaces"][sid])
@@ -342,8 +352,10 @@ def action_message(surface, component_id, values):
                     valid = False
         if not valid:
             raise ValueError("Invalid value for " + field["label"])
-        display = json.dumps(value, ensure_ascii=False) if not isinstance(value, str) else value
-        lines.append(field["label"] + ": " + display)
+        display = (value if isinstance(value, str) else ", ".join(value) if isinstance(value, list)
+                   else json.dumps(value))
+        label = field["label"].strip()
+        lines.append(f"{label} {display}" if label.endswith(("?", ":")) else f"{label}: {display}")
     message = "\n".join(lines)
     if len(message) > 12000:
         raise ValueError("Submitted form is too long")

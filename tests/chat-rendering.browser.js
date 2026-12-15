@@ -59,7 +59,31 @@ async (page) => {
         } }] });
         assert(store.revision === revision + 1, "Offscreen response state was ignored");
       } finally { store.revision = revision; store.surfaces = surfaces; }
-      return "Response containment, ordering, replay, fallback, titles and transparent styling passed";
+
+      // Built-in cards: steps, answered questions and closed suggestions.
+      const label = text => ({ id: "label", component: "Text", text });
+      const button = (name, message) => ({ id: "root", component: "Button", child: "label", description: "Detail",
+        action: { event: { name, context: { message } } } });
+      const card = (id, components, data = {}) => {
+        const container = response();
+        container.classList.add("message-container");
+        const surface = { id, title: id, revision: 0, data, components: Object.fromEntries(components.map(c => [c.id, c])) };
+        container.querySelector(".message-body").append(store.render(surface, context));
+        return container;
+      };
+      const steps = card("steps_check", [{ id: "root", component: "Steps", steps: { path: "/steps" }, current: { path: "/current" } }],
+        { steps: ["a", "b", "c"], current: 2 });
+      assert([...steps.querySelectorAll("li")].map(li => li.dataset.state).join() === "done,current,pending", "Wrong step states");
+      assert(steps.querySelectorAll("[aria-current=step]").length === 1, "Current step is not announced");
+      const question = card("a0_question", [button("user_message", "Answer"), label("Answer")]);
+      const suggestion = card("a0_chat_0", [button("start_chat", "Prompt"), label("Start chat")]);
+      assert(question.querySelector("button").textContent === "AnswerDetail", "Option description is missing");
+      assert(getComputedStyle(suggestion).display !== "none", "Open suggestion is hidden");
+      store.markReplaced(fixture);
+      assert(question.querySelector(".a2ui-version").textContent === "Answered", "Answered question is not marked");
+      assert(question.querySelector("button").disabled, "Answered question still accepts clicks");
+      assert(getComputedStyle(suggestion).display === "none", "Closed suggestion is still visible");
+      return "Response containment, ordering, replay, fallback, titles, transparent styling and built-in cards passed";
     } finally {
       store.stopMedia(fixture);
       fixture.remove();

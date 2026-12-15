@@ -500,7 +500,12 @@
               ],
               "properties": {
                 "name": {
-                  "const": "user_message"
+                  "enum": [
+                    "user_message",
+                    "start_chat",
+                    "run_here",
+                    "dismiss"
+                  ]
                 },
                 "context": {
                   "type": "object",
@@ -511,7 +516,7 @@
                     "message": {
                       "type": "string",
                       "minLength": 1,
-                      "maxLength": 2000
+                      "maxLength": 4000
                     }
                   },
                   "additionalProperties": false
@@ -528,6 +533,10 @@
             "borderless",
             "secondary"
           ]
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 4000
         }
       },
       "required": [
@@ -711,6 +720,10 @@
                 "maxLength": 4000
               },
               "value": {
+                "type": "string",
+                "maxLength": 4000
+              },
+              "description": {
                 "type": "string",
                 "maxLength": 4000
               }
@@ -904,6 +917,12 @@
         },
         {
           "$ref": "#/$defs/Video"
+        },
+        {
+          "$ref": "#/$defs/Steps"
+        },
+        {
+          "$ref": "#/$defs/ChatSettings"
         }
       ]
     },
@@ -1058,6 +1077,117 @@
         "component",
         "url",
         "title"
+      ],
+      "additionalProperties": false
+    },
+    "Steps": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "allOf": [
+            {
+              "$ref": "common_types.json#/$defs/ComponentId"
+            },
+            {
+              "pattern": "^[a-zA-Z0-9_-]{1,48}$"
+            }
+          ]
+        },
+        "component": {
+          "const": "Steps"
+        },
+        "steps": {
+          "oneOf": [
+            {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 40,
+              "items": {
+                "type": "string",
+                "maxLength": 4000
+              }
+            },
+            {
+              "allOf": [
+                {
+                  "$ref": "common_types.json#/$defs/DataBinding"
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "path"
+                  ],
+                  "properties": {
+                    "path": {
+                      "type": "string",
+                      "pattern": "^/",
+                      "maxLength": 256
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              ]
+            }
+          ]
+        },
+        "current": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 1
+            },
+            {
+              "allOf": [
+                {
+                  "$ref": "common_types.json#/$defs/DataBinding"
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "path"
+                  ],
+                  "properties": {
+                    "path": {
+                      "type": "string",
+                      "pattern": "^/",
+                      "maxLength": 256
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "component",
+        "steps",
+        "current"
+      ],
+      "additionalProperties": false
+    },
+    "ChatSettings": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "allOf": [
+            {
+              "$ref": "common_types.json#/$defs/ComponentId"
+            },
+            {
+              "pattern": "^[a-zA-Z0-9_-]{1,48}$"
+            }
+          ]
+        },
+        "component": {
+          "const": "ChatSettings"
+        }
+      },
+      "required": [
+        "id",
+        "component"
       ],
       "additionalProperties": false
     }

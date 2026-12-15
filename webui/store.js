@@ -4,6 +4,7 @@ import { store as chats } from "/components/sidebar/chats/chats-store.js";
 import { toastFrontendError } from "/components/notifications/notification-store.js";
 import { renderSurface, forgetDrafts } from "./renderer.js";
 import { createMediaCard, previewAttachments, stopMedia } from "./media.js";
+import { fillSettings, startChat } from "./chat-settings.js";
 import { store as imageViewer } from "/components/modals/image-viewer/image-viewer-store.js";
 import { openModal, closeModal } from "/js/modals.js";
 
@@ -19,6 +20,30 @@ if (!document.querySelector('link[data-a2ui-zero]')) {
 
 export const store = createStore("a2uiZero", {
   contextId: "", surfaces: {}, revision: 0, activeMedia: null,
+
+  get progress() {
+    return this.contextId && this.contextId === chats.selected ? this.surfaces.a0_progress?.data : null;
+  },
+  get live() { return Boolean(this.progress?.active && chats.selectedContext?.running); },
+  get progressTitle() { return this.progress?.title || "Progress"; },
+  get progressStep() { return this.progress?.steps[this.progress.current - 1] || this.progressTitle; },
+  get progressCount() {
+    const { steps = [], current = 1 } = this.progress || {};
+    return current > steps.length ? `${steps.length} of ${steps.length} done` : `Step ${current} of ${steps.length}`;
+  },
+
+  renderProgress(element) {
+    const surface = this.progress && this.surfaces.a0_progress;
+    if (!surface) return;
+    element.replaceChildren(this.render(Alpine.raw(surface), this.contextId));
+    const current = element.querySelector("[aria-current]");
+    if (current) element.scrollTop = current.offsetTop - element.clientHeight / 2;
+  },
+
+  async sync(contextId, revision = 0) {
+    await this.setContext(contextId);
+    if (contextId === this.contextId && revision > this.revision) await this.refresh();
+  },
 
   async setContext(contextId) {
     if (contextId === this.contextId) return loading;
@@ -38,7 +63,8 @@ export const store = createStore("a2uiZero", {
       const result = await callJsonApi(endpoint, { context_id: contextId });
       if (contextId !== this.contextId || result.revision < this.revision) return;
       this.surfaces = result.surfaces; this.revision = result.revision;
-    } catch (error) { toastFrontendError(error.message, "a2ui-zero"); }
+      this.markReplaced(document.getElementById("chat-history"));
+    } catch (error) { toastFrontendError(error.message, "Interactions"); }
   },
 
   ingest(payload) {
@@ -59,8 +85,14 @@ export const store = createStore("a2uiZero", {
         revision: surface.revision, component_id: componentId, values,
       });
       if (contextId !== chats.selected) throw new Error("The chat changed before this choice could be sent.");
-      await globalThis.sendMessage({ message: result.message, context: contextId, attachments: [], preserveInput: true });
-    } catch (error) { toastFrontendError(error.message, "a2ui-zero"); }
+      const { event, message } = result;
+      if (event === "start_chat") {
+        if (!await startChat(key, message)) return;
+      } else if (event !== "dismiss") {
+        await globalThis.sendMessage({ message, context: contextId, attachments: [], preserveInput: true });
+      }
+      if (event !== "user_message") await callJsonApi(endpoint, { action: "close", context_id: contextId, surface_id: surface.id });
+    } catch (error) { toastFrontendError(error.message, "Interactions"); }
     finally { sending.delete(key); }
   },
 
@@ -68,6 +100,13 @@ export const store = createStore("a2uiZero", {
     return renderSurface(surface, contextId, {
       onAction: (current, componentId, values) => this.act(contextId, current, componentId, values),
       onMedia: source => this.openMedia(source),
+      onSettings: panel => fillSettings(panel, `${contextId}:${surface.id}`, contextId,
+        surface.components.start.action.event.context.message)
+        .catch(error => {
+          panel.replaceChildren();
+          panel.parentElement.open = false; // opening it again retries
+          toastFrontendError(error.message, "Interactions");
+        }),
     });
   },
 
@@ -90,7 +129,7 @@ export const store = createStore("a2uiZero", {
     for (const entry of batch.results || []) {
       const payload = entry.args?.kvps?.a2ui_zero;
       if (payload) this.ingest(payload);
-      const response = entry.result?.element?.querySelector(".message-agent-response");
+      const response = entry.result?.element?.querySelector(payload ? ".message" : ".message-agent-response");
       const body = response?.querySelector(":scope > .message-body");
       if (!body) continue;
       if (!payload) {
@@ -110,13 +149,18 @@ export const store = createStore("a2uiZero", {
       }
       response.__refreshCollapseOverflow?.();
     }
-    for (const view of batch.history?.querySelectorAll(".a2ui-surface") || []) {
+    this.markReplaced(batch.history);
+  },
+
+  markReplaced(history) {
+    for (const view of history?.querySelectorAll(".a2ui-surface") || []) {
       if (view.dataset.contextId !== this.contextId) continue;
       const latest = this.surfaces[view.dataset.surfaceId];
       if (latest?.revision === Number(view.dataset.revision)) continue;
       const version = view.querySelector(".a2ui-version");
       version.hidden = false;
-      version.textContent = latest ? "Earlier version" : "Removed";
+      version.textContent = view.dataset.surfaceId === "a0_question" ? "Answered" : latest ? "Earlier version" : "Removed";
+      view.classList.add("is-replaced");
       view.querySelectorAll(".a2ui-tree .a2ui-button, input, textarea").forEach(control => { control.disabled = true; });
     }
   },

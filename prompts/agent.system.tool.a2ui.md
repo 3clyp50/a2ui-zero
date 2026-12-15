@@ -1,5 +1,5 @@
 ### a2ui
-rich chat cards, forms, media; ordinary prose -> response
+rich chat cards, forms, media; ordinary prose -> response, simple choices -> ask_user
 args: action show(default)|inspect
 show REQUIRED: text (nonempty fallback), messages
 optional: title
@@ -24,10 +24,11 @@ catalog (only listed fields; ?optional):
 - Audio url,title; ?caption
 - Video url,title; ?caption,poster:image_source
 - Link text,url:HTTP(S)
-- Button child:Text_id, action:{event:{name:"user_message",context:{message:"visible request"}}}; ?variant primary/secondary/borderless
+- Button child:Text_id, action:{event:{name:"user_message",context:{message:"visible request"}}}; ?variant primary/secondary/borderless, description
+- Steps steps:[text], current:number (earlier ones show as done; count+1 = all done)
 - TextField label,value; ?variant shortText/longText/number,required
 - CheckBox label,value:{path:"/field"} only; data:boolean
-- ChoicePicker label,value:array,options:[{label,value}]; ?variant mutuallyExclusive/multipleSelection,required
+- ChoicePicker label,value:array,options:[{label,value,?description}]; ?variant mutuallyExclusive/multipleSelection,required
 - DateTimeInput label,value:string; ?enableDate,enableTime,required
 - Slider label,value:number,min,max; ?step
 

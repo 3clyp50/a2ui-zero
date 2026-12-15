@@ -1,5 +1,30 @@
 # Verification
 
+## Interactions (0.4.0)
+
+Verified on **http://localhost:32081**, 2026-12-15 (Europe/Rome), in fresh chats with
+OpenRouter **minimax-m4** (JSON tool calls) and Codex **gpt-6.2-sol** (native function calls).
+
+- **Progress.** Both models started a list unprompted for multi-step requests and kept
+  it current to the end. In JSON mode every move rode on another tool call. In native
+  mode `progress` was called separately. The list survived a question mid-plan and
+  resumed, stopped spinning when the chat was stopped, and disappeared on the next
+  message and on chat reset.
+- **Questions.** A single choice answered on click. A form with checkboxes and a required
+  radio group refused to send while incomplete, then produced one readable message.
+  Answered questions are marked and disabled, also after a reload.
+- **Suggested chats.** Start chat created a chat with the chosen agent profile and sent
+  the prompt. Do it here sent it in the current chat. Dismiss was saved with the chat.
+  Of nine requests that contained a nearby bug, three got a card. The wording was tuned
+  between those runs; the final wording was tried on two buggy scripts and one clean one,
+  and offered a card for the two buggy ones only.
+- Layout passed at 1280×860 and 375×812, in dark and light mode, without horizontal overflow.
+- Twenty Python tests pass in the installed framework, as do the Node checks and
+  `tests/chat-rendering.browser.js`, which now covers step states, answered questions
+  and closed suggestions.
+- Not tested live: the numbered question text on Telegram, WhatsApp and email. It uses the
+  same response log entry those integrations already send.
+
 ## Native chat layout (0.3.1)
 
 Verified on **http://localhost:32081**, 2026-09-16 (Europe/Rome), container

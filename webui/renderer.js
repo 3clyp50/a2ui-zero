@@ -35,7 +35,7 @@ export function forgetDrafts(contextId) {
   for (const key of drafts.keys()) if (!key.startsWith(`${contextId}:`)) drafts.delete(key);
 }
 
-export function renderSurface(surface, contextId, { onAction, onMedia }) {
+export function renderSurface(surface, contextId, { onAction, onMedia, onSettings }) {
   const draft = draftFor(contextId, surface);
   const root = element("section", "a2ui-surface");
   root.dataset.surfaceId = surface.id;
@@ -104,17 +104,52 @@ export function renderSurface(surface, contextId, { onAction, onMedia }) {
       bind(node, component.url, value => { const url = safeUrl(value); if (url) node.href = url; else node.removeAttribute("href"); });
     } else if (kind === "Icon") {
       node = element("x-icon"); node.setAttribute("name", component.name);
+    } else if (kind === "Steps") {
+      node = element("ol", "a2ui-steps");
+      const update = () => {
+        const current = valueOf(component.current);
+        node.replaceChildren(...(valueOf(component.steps) || []).map((step, index) => {
+          const item = element("li", "a2ui-step");
+          item.dataset.state = index + 1 < current ? "done" : index + 1 === current ? "current" : "pending";
+          if (item.dataset.state === "current") item.setAttribute("aria-current", "step");
+          const mark = element("span", "a2ui-step-mark");
+          mark.setAttribute("role", "img");
+          mark.setAttribute("aria-label", { done: "Done", current: "In progress", pending: "To do" }[item.dataset.state]);
+          if (item.dataset.state === "done") { const icon = element("x-icon"); icon.setAttribute("name", "check"); mark.append(icon); }
+          item.append(mark, element("span", "", step));
+          return item;
+        }));
+      };
+      bind(node, component.steps, update);
+      bind(node, component.current, update);
+    } else if (kind === "ChatSettings") {
+      node = element("details", "a2ui-settings");
+      const summary = element("summary", "button a2ui-button"), panel = element("div", "a2ui-settings-panel");
+      const icon = element("x-icon"); icon.setAttribute("name", "settings");
+      summary.append(icon, element("span", "", "Options"));
+      node.append(summary, panel);
+      node.addEventListener("toggle", () => {
+        if (!node.open || panel.childElementCount) return;
+        panel.append(element("span", "a2ui-caption", "Loading…"));
+        onSettings?.(panel);
+      });
     } else if (kind === "Divider") {
       node = element("hr", "a2ui-divider");
     } else if (kind === "Button") {
+      const { name, context } = component.action.event;
       node = element("button", `button a2ui-button ${component.variant === "primary" ? "a2ui-primary" : ""}`);
       node.type = "button";
-      const label = surface.components[component.child];
-      bind(node, label?.text ?? "Continue", value => {
-        node.textContent = value ?? "Continue";
-        node.setAttribute("aria-label", node.textContent);
-      });
-      node.title = "Send: " + component.action.event.context.message;
+      const label = element("span");
+      bind(label, surface.components[component.child]?.text ?? "Continue", value => { label.textContent = value ?? "Continue"; });
+      node.append(label);
+      if (component.description) node.append(element("span", "a2ui-caption", component.description));
+      node.title = name === "dismiss" ? label.textContent : "Send: " + context.message;
+      if (name === "dismiss") {
+        const icon = element("x-icon"); icon.setAttribute("name", "close");
+        node.classList.add("a2ui-dismiss");
+        node.setAttribute("aria-label", label.textContent);
+        node.replaceChildren(icon);
+      }
       node.dataset.bsAnimation = "false";
       node.addEventListener("click", async () => {
         if (!form.reportValidity()) return;
@@ -140,7 +175,9 @@ export function renderSurface(surface, contextId, { onAction, onMedia }) {
             const selected = Array.isArray(valueOf(component.value)) ? valueOf(component.value) : [];
             edit(component.value.path, multiple ? (input.checked ? [...new Set([...selected, option.value])] : selected.filter(v => v !== option.value)) : [option.value]);
           });
-          wrapper.append(input, element("span", "", option.label)); node.append(wrapper);
+          const text = element("span", "", option.label);
+          if (option.description) text.append(element("span", "a2ui-caption", option.description));
+          wrapper.append(input, text); node.append(wrapper);
         }
       } else {
         const input = element(kind === "TextField" && component.variant === "longText" ? "textarea" : "input", "a2ui-input");

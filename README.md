@@ -1,13 +1,41 @@
-# a2ui-zero
+# Interactions
 
-Rich answers that belong in Agent Zero: interactive cards, images, audio, video, comparisons,
-forms, and choices directly in chat.
+Work with Agent Zero, not just read it. Follow its steps as they happen, answer its
+questions with a click, and start the follow-up tasks it suggests in a new chat.
+When an answer deserves more than text, it can also compose cards, forms and media.
 
-![a2ui-zero](webui/thumbnail.webp)
+Formerly **a2ui-zero**. Everything it did still works, and existing installs update in place.
+
+![A question with three options and a short description under each](docs/screenshots/question.png)
+
+## Three built-in interactions
+
+**Progress.** For work with several real steps, a live list sits just above the
+message box. It collapses when the agent finishes or stops, and goes away with your
+next message.
+
+![A live list of steps above the message box, with the current step spinning](docs/screenshots/progress.png)
+
+**Questions.** When a choice is yours to make, the agent offers options. One tap
+answers a single question; several questions become a short form. You can always type
+your own answer instead. Telegram, WhatsApp and email get the same question as a
+numbered list.
+
+**Suggested chats.** If the agent notices something worth doing outside your request,
+it adds a card below its reply. Nothing starts until you choose:
+
+- **Start chat** opens a new chat with the full instructions already sent.
+- **Do it here** continues in the current chat.
+- **Options** picks the project, agent and model preset for the new chat, and shows
+  the exact prompt that will be sent.
+
+![A suggested chat with Options, Do it here and Start chat](docs/screenshots/suggestion.png)
+
+## Rich answers
 
 ![The flight example rendered in Agent Zero with aligned price and action footers](docs/screenshots/comparison-layout.png)
 
-## Try it
+The agent can also design a view for the occasion. Try:
 
 - “Show two illustrative flight options from Rome to Tokyo as interactive cards.
   Let me choose direct or one stop. Don't book anything.”
@@ -16,24 +44,42 @@ forms, and choices directly in chat.
   form, then use my answers to plan a day.”
 - “Show the generated image, audio, and video together so I can review them.”
 
-The agent uses its existing configured model and research tools. A2UI adds the
-presentation and interaction; it does not supply flight inventory, photos, or
-booking services. Choices send ordinary user messages. Form submissions include
-readable labels and entered values. They do not directly execute agent tools.
+Interactions adds presentation, not data: it does not supply flights, photos or
+bookings. Choices and forms send ordinary, readable user messages and never run
+tools directly.
 
 ## Install
 
-Requires an Agent Zero build with community plugins, the `set_messages_after_loop`
-WebUI hook, and its existing `jsonschema` dependency.
-Install [this repository](https://github.com/3clyp50/a2ui-zero) through
-**Plugins → Add plugin** using its URL, or upload a plugin ZIP. Refresh the WebUI
-and start a new chat so the agent receives the tool instructions. There are no
-new packages, service keys, servers, CDN scripts, or manual Execute steps.
+Open **Plugins → Add plugin** in Agent Zero and search for **Interactions**, or paste
+[this repository's](https://github.com/3clyp50/a2ui-zero) URL. Refresh the page and
+start a new chat so the agent receives the new tools. There are no extra packages,
+keys, servers or setup steps.
 
-The display/repository name is **a2ui-zero**. Agent Zero's required runtime name
-is **a2ui_zero**, installed in `/a0/usr/plugins/a2ui_zero`.
+The plugin's ID is still **a2ui_zero**, and it lives in `/a0/usr/plugins/a2ui_zero`.
+Keeping the ID is what lets existing installs and saved chats carry on.
 
-## What is supported
+Each tool can be switched off separately in an agent's **Tool Access** settings:
+`progress`, `ask_user`, `suggest_chat` and `a2ui`.
+
+## How the built-in cards work
+
+The agent sends only the content, such as a question and its options. The plugin
+turns it into a fixed A2UI layout, so a question takes the model about a sixth as much
+text as composing the layout itself, and always looks the same.
+
+- `progress` takes `steps`, and optionally `title` and `current`. To avoid an extra
+  model turn for every step, the agent adds `"progress": N` beside its next tool call.
+- `ask_user` takes `questions`, each with 2–6 `options`, and ends the turn. Any reply
+  closes the question.
+- `suggest_chat` takes `title`, `summary` and `prompt`. Up to three cards stay open
+  per chat; the oldest one makes room for a new one.
+- Only the chat's main agent uses them. Subordinates return questions to their superior.
+- Starting a chat, running a suggestion and opening Options are reserved for these
+  built-in cards. A layout the agent composes itself cannot use them.
+- Projects, agents and presets are loaded from Agent Zero when you open **Options**.
+  They are never sent to the model or saved with the card.
+
+## A2UI support
 
 The plugin consumes real **A2UI v0.9.1** envelopes with the custom catalog
 `urn:a2ui-zero:catalog:1`. The catalog is supplied locally, never fetched from an
@@ -42,7 +88,7 @@ agent-provided URL. Its schema is in [schema/catalog.json](schema/catalog.json).
 | Purpose | Components |
 | --- | --- |
 | Layout | Column, Row, List, Card, Divider |
-| Content | Text, Image, Icon, Link |
+| Content | Text, Image, Icon, Link, Steps |
 | Media | Audio, Video |
 | Choices | Button, ChoicePicker |
 | Forms | TextField, CheckBox, DateTimeInput, Slider |
@@ -52,7 +98,8 @@ Zero's design tokens, including light mode.
 Rich views and media previews sit inside the response body, above its normal
 actions, and follow its Show more / Show less controls. Surfaces and cards have
 no decorative frame or background. Surface titles are accessibility labels;
-use a Text component when the answer needs a visible heading.
+use a Text component when the answer needs a visible heading. The built-in question and
+suggestion cards stay fully visible while they are open.
 
 Comparison cards stretch evenly within a Row and stack when the available width
 gets narrow. Use a Column inside each Card, ending with a Button or a Column/Row
@@ -100,7 +147,7 @@ audio; use an explicit `Video` component for an Ogg video. Playback depends on
 the browser's codecs; unsupported files keep an original-file link. No transcoder,
 external player, autoplay, HTML, PDF, or code preview is added.
 
-## Agent tool
+## The `a2ui` tool
 
 `a2ui` accepts `action: "show"`, a plain-text fallback `text`, and `messages`.
 Optional argument: `title`. `show` completes the turn. `action: "inspect"` reads this
@@ -165,10 +212,17 @@ conda run --no-capture-output -n a0 python -m unittest discover -s tests -v
 node tests/renderer.test.mjs
 ```
 
+`tests/test_templates.py` covers the built-in cards. It needs the framework, so it is
+skipped outside an installed copy; inside the container, run:
+
+```bash
+cd /a0 && python -m unittest discover -s usr/plugins/a2ui_zero/tests
+```
+
 With the installed WebUI open on a test chat, run the DOM regression through
 Playwright CLI: `playwright-cli run-code --filename tests/chat-rendering.browser.js`.
 It checks response containment, action ordering, repeat rendering, fallback
-visibility, and unframed styling without submitting a message.
+visibility, unframed styling and the built-in cards without submitting a message.
 
 For the streaming API check, run inside the installed Agent Zero framework:
 
