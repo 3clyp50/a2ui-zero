@@ -27,6 +27,7 @@ class Context:
     def get_data(self, key): return self.data.get(key)
     def set_data(self, key, value): self.data[key] = value
     def set_output_data(self, key, value): self.output_data[key] = value
+    def get_output_data(self, key): return self.output_data.get(key)
 
 
 @unittest.skipUnless(INSTALLED, "requires an installed copy inside Agent Zero")
@@ -116,6 +117,22 @@ class TemplateTests(unittest.TestCase):
         before = surfaces.get_state(self.context)["revision"]
         t.mark_started(self.context, second, "chat-1")
         self.assertEqual(surfaces.get_state(self.context)["revision"], before)
+
+    def test_started_chats_nest_and_report_how_their_turn_ended(self):
+        t.suggest(self.context, "Rotate the logs", "Why", "Full prompt")
+        sid, chat = next(iter(surfaces.get_state(self.context)["surfaces"])), Context()
+        self.assertFalse(t.end_turn(chat))
+        self.assertNotIn(t.TURN_KEY, chat.output_data)
+        t.nest(self.context, sid, chat)
+        self.assertEqual((chat.name, chat.output_data), ("Rotate the logs", {t.PARENT_KEY: "test", t.TURN_KEY: ""}))
+        turn = lambda: chat.output_data[t.TURN_KEY]
+        t.start_turn(chat, running=False)
+        self.assertEqual(turn(), "stopped")
+        t.ask(chat, {"question": "Q", "options": ["a", "b"]})
+        self.assertTrue(t.end_turn(chat))
+        self.assertEqual(turn(), "asking")
+        t.start_turn(chat, running=False); t.end_turn(chat)
+        self.assertEqual(turn(), "finished")
 
     def test_reset_clears_surfaces_but_advances_the_revision(self):
         t.suggest(self.context, "Task", "Why", "Prompt")

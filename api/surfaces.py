@@ -19,15 +19,19 @@ class Surfaces(ApiHandler):
         action, surface_id = input.get("action", "list"), input.get("surface_id", "")
         if action == "list":
             return {"context_id": context.id, **surfaces.get_state(context)}
-        if action in ("close", "started"):
+        if action in ("close", "nest", "started"):
             if not surface_id.startswith(templates.CHAT):
                 return Response(status=400, response="Only suggested chats can be closed or started")
             if action == "close":
                 templates.close(context, surface_id)
-            elif AgentContext.get(input.get("chat_id", "")):
-                templates.mark_started(context, surface_id, input["chat_id"])
             else:
-                return Response(status=404, response="Chat not found")
+                chat = AgentContext.get(input.get("chat_id", ""))
+                if chat is None or chat is context or not surfaces.get_surface(context, surface_id):
+                    return Response(status=404, response="Chat not found")
+                if action == "nest":
+                    templates.nest(context, surface_id, chat)
+                    return {"context_id": context.id}
+                templates.mark_started(context, surface_id, chat.id)
             save_tmp_chat(context)
             return {"context_id": context.id}
         if action != "prepare_action":

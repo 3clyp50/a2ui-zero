@@ -26,12 +26,18 @@ numbered list.
 it adds a card below its reply. Nothing starts until you choose:
 
 - **Start chat** starts a new chat in the background with the full instructions already
-  sent. You stay where you are, and the card becomes a line that links to the new chat.
+  sent. You stay where you are. The card becomes a line that links to the new chat and
+  says what it is doing: working, waiting for your answer, finished or stopped.
 - **Do it here** continues in the current chat.
 - **Options** opens a menu with the project, agent profile and model preset for the new
   chat. **Show prompt** reveals the exact prompt that will be sent.
 
 ![A suggested chat with its Options menu open above the card](docs/screenshots/suggestion.png)
+
+Chats you start this way sit under the chat they came from in the sidebar. They are full
+chats of their own, except that deleting the chat above them deletes them too.
+
+![A chat in the sidebar with three started chats under it](docs/screenshots/nested.png)
 
 ## Rich answers
 
@@ -78,6 +84,11 @@ text as composing the layout itself, and always looks the same.
 - Only the chat's main agent uses them. Subordinates return questions to their superior.
 - Starting a chat, running a suggestion and opening Options are reserved for these
   built-in cards. A layout the agent composes itself cannot use them.
+- A started chat is named after its card. It uses Agent Zero's own parent link, so it also
+  moves between projects with the chat above it. The main agent never treats it as one of
+  its subordinates.
+- A started chat counts as finished only when its turn reached the end. One that was
+  stopped or failed says so.
 - Projects, agents and presets are loaded from Agent Zero when you open **Options**.
   They are never sent to the model or saved with the card.
 

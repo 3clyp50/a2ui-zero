@@ -4,7 +4,7 @@ async (page) => {
   await page.waitForFunction(() => window.Alpine?.store("chats")?.selected);
   const result = await page.evaluate(async () => {
     const { store } = await import("/plugins/a2ui_zero/webui/store.js");
-    const context = Alpine.store("chats").selected;
+    const chats = Alpine.store("chats"), context = chats.selected;
     const fixture = document.createElement("div");
     document.body.append(fixture);
     const assert = (condition, message) => { if (!condition) throw new Error(message); };
@@ -93,7 +93,32 @@ async (page) => {
         store.markReplaced(fixture);
         store.markReplaced(fixture);
         const line = begun.querySelector(".is-started");
-        assert([...line.children].slice(1).map(node => node.textContent).join(" ") === "Started Fix it Open chat", "Started suggestion does not link to its chat");
+        assert(line.querySelector(".a2ui-started-title").textContent === "Fix it", "Started suggestion lost its title");
+        assert(line.dataset.state === "deleted" && line.querySelector("button").hidden, "Started suggestion still links to a deleted chat");
+        const { contexts } = chats;
+        try {
+          for (const [chat, state, label] of [[{ running: true }, "working", "Working"], [{ running: true, paused: true }, "paused", "Paused"],
+            [{ a2ui_zero_turn: "asking" }, "asking", "Needs your answer"], [{ a2ui_zero_turn: "finished" }, "finished", "Finished"], [{ a2ui_zero_turn: "stopped" }, "stopped", "Stopped"]]) {
+            chats.contexts = [...contexts, { id: "missing", ...chat }];
+            await new Promise(resolve => setTimeout(resolve, 20));
+            store.syncStarted(fixture);
+            assert(line.dataset.state === state && line.querySelector(".a2ui-started-label").textContent === label, `Started suggestion does not say ${label}`);
+            assert(!line.querySelector("button").hidden, "Started suggestion does not link to its chat");
+          }
+          chats.contexts = [...contexts, { id: "check_parent" }, { id: "check_child", parent_context_id: "check_parent" }];
+          const { leaveFamily, restoreFamilies } = await import("/plugins/a2ui_zero/webui/chat-family.js");
+          chats.deletedContextIds = { ...chats.deletedContextIds, check_parent: true };
+          await leaveFamily({ endpoint: "/chat_remove", data: { context: "check_parent" } });
+          restoreFamilies();
+          assert(!chats.contexts.some(({ id }) => id.startsWith("check_")) && chats.selected === context, "Deleting a chat leaves its nested chats behind");
+          assert(chats.deletedContextIds.check_child, "A nested chat can return while its parent is being deleted");
+          chats.deletedContextIds = Object.fromEntries(Object.entries(chats.deletedContextIds).filter(([id]) => id !== "check_parent"));
+          restoreFamilies();
+          assert(!chats.deletedContextIds.check_child, "A failed delete keeps nested chats hidden");
+        } finally {
+          chats.contexts = contexts;
+          chats.deletedContextIds = Object.fromEntries(Object.entries(chats.deletedContextIds).filter(([id]) => !id.startsWith("check_")));
+        }
         assert(getComputedStyle(begun).display !== "none" && getComputedStyle(line).borderTopWidth === "0px", "Started suggestion is hidden or framed");
         assert(getComputedStyle(begun.querySelector(".msg-content")).display === "none", "Fallback duplicates the started suggestion");
       } finally { store.surfaces = saved; }

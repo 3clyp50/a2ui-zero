@@ -86,7 +86,7 @@
 .a2ui-step[data-state="pending"] .a2ui-step-mark { border-style: dashed; opacity: .7; }
 .is-live .a2ui-step[data-state="current"] .a2ui-step-mark { border-color: var(--color-border); border-block-start-color: var(--color-text); animation: a2ui-spin 1s linear infinite; }
 @keyframes a2ui-spin { to { transform: rotate(1turn); } }
-@media (prefers-reduced-motion: reduce) { .is-live .a2ui-step[data-state="current"] .a2ui-step-mark { animation-duration: 4s; } }
+@media (prefers-reduced-motion: reduce) { :is(.is-live .a2ui-step[data-state="current"] .a2ui-step-mark, .is-started[data-state="working"] > x-icon) { animation-duration: 4s; } }
 
 /* Progress: a row of its own above the goal bar and the selectors, drawn like the goal bar */
 #progress-bar-box:has(.a2ui-progress) { flex-wrap: wrap; row-gap: var(--spacing-xs); }
@@ -136,6 +136,9 @@
 .a2ui-started-label { flex: 0 0 auto; font-weight: 600; }
 .a2ui-started-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: color-mix(in srgb, var(--color-text) 64%, transparent); }
 .is-started > .text-button { flex: 0 0 auto; }
+.is-started > .text-button[hidden] { display: none; }
+.is-started[data-state="working"] > x-icon { animation: a2ui-spin 1.2s linear infinite; }
+.is-started[data-state="asking"] > x-icon { color: var(--color-warning-text); opacity: 1; }
 .device-touch .is-started > .text-button { min-height: 2.75rem; }
 
 @media (max-width: 600px) { /* one row of buttons down to 360px, clear of the floating scroll controls on the right */

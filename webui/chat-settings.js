@@ -89,12 +89,13 @@ export async function fillSettings(panel, key, contextId, prompt) {
 }
 
 /** Start the suggested chat in the background and return its ID. The open chat and its composer stay as they are. */
-export async function startChat(key, contextId, message) {
+export async function startChat(key, contextId, message, nest) {
   const options = menus.get(key) || [];
   const { ctxid } = await callJsonApi("/chat_create", {
     current_context: contextId, project_name: options.find(({ id }) => id === "project")?.value ?? currentProject(),
   });
   try {
+    await nest(ctxid);
     for (const { apply, value } of options) await apply?.(ctxid, value);
     const sent = await callJsonApi("/message_async", { text: message, context: ctxid });
     if (sent.model_not_configured) throw new Error("The new chat has no model set up yet. Choose another preset in Options.");

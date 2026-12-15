@@ -2,7 +2,7 @@
   import { store } from "/plugins/a2ui_zero/webui/store.js";
 </script>
 
-<div x-data>
+<div x-data x-effect="$store.a2uiZero?.syncStarted()">
   <template x-if="$store.a2uiZero?.progress">
     <details class="a2ui-progress" :class="{ 'is-live': $store.a2uiZero.live }"
              x-data="{ open: $store.a2uiZero.live }" :open="open" @toggle="open = $el.open"

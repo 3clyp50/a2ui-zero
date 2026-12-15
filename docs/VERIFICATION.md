@@ -1,5 +1,23 @@
 # Verification
 
+## Nested chats with a live status (0.6.0)
+
+Verified on **http://localhost:32081**, 2026-12-16 (Europe/Rome), in Chrome, with three
+real runs of a suggestion that asks a question.
+
+- The started chat appeared under its parent at once, named after its card. The card went
+  from working to waiting for an answer, back to working and to finished without a reload,
+  and was the same after one. Stopping the chat showed stopped. The sidebar keeps Agent
+  Zero's own dot, which pulses while a chat works.
+- Pausing a chat updates its status the next time you switch chats. Agent Zero does not
+  announce a pause to other tabs.
+- Deleting the parent while it was open and its nested chat was running removed both from
+  the sidebar, the server and the disk. Without `webui/chat-family.js`, Agent Zero moved to
+  the nested chat and then created it again, empty. When a delete failed or the connection
+  dropped, the nested chats came back with the parent.
+- `tests/test_templates.py` covers nesting and how turns end, and
+  `tests/chat-rendering.browser.js` every status and leaving a deleted family.
+
 ## Options menu, background chats, accent buttons and progress strip (0.5.0)
 
 Verified on **http://localhost:32081**, 2026-12-15 (Europe/Rome), in Chrome, on saved

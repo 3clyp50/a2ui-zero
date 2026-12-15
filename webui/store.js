@@ -11,6 +11,11 @@ import { openModal, closeModal } from "/js/modals.js";
 const endpoint = "/plugins/a2ui_zero/surfaces";
 const sending = new Set();
 let loading = null;
+// What a chat started from a card is doing: the label and icon on its card.
+const CHAT_STATES = {
+  started: ["Started", "play_circle"], working: ["Working", "progress_activity"], paused: ["Paused", "pause_circle"],
+  asking: ["Needs your answer", "help"], finished: ["Finished", "check_circle"], stopped: ["Stopped", "error"], deleted: ["Deleted", "delete"],
+};
 const mediaModal = "/plugins/a2ui_zero/webui/media-viewer.html";
 if (!document.querySelector('link[data-a2ui-zero]')) {
   const css = document.createElement("link");
@@ -89,7 +94,8 @@ export const store = createStore("a2uiZero", {
       const { event, message } = result;
       const target = { context_id: contextId, surface_id: surface.id };
       if (event === "start_chat") {
-        await callJsonApi(endpoint, { action: "started", chat_id: await startChat(key, contextId, message), ...target });
+        const chat_id = await startChat(key, contextId, message, id => callJsonApi(endpoint, { action: "nest", chat_id: id, ...target }));
+        await callJsonApi(endpoint, { action: "started", chat_id, ...target });
         await this.refresh();
         // The button that had focus is gone; keep keyboard users on the card.
         if (document.activeElement === document.body) document.querySelector(`.is-started[data-surface-id="${surface.id}"] button`)?.focus({ preventScroll: true });
@@ -118,16 +124,31 @@ export const store = createStore("a2uiZero", {
   renderStarted(view, surface) {
     if (view.classList.contains("is-started")) return;
     const part = (tag, className, text) => Object.assign(document.createElement(tag), { className, textContent: text });
-    const icon = part("x-icon", "", ""), open = part("button", "text-button", "Open chat");
-    icon.setAttribute("name", "check_circle");
+    const open = part("button", "text-button", "Open chat");
     open.type = "button";
-    open.addEventListener("click", () => {
-      const { started } = surface.data;
-      if (chats.contexts.some(({ id }) => id === started)) void chats.selectChat(started);
-      else toastFrontendError("That chat has been deleted.", "Interactions");
-    });
+    open.addEventListener("click", () => void chats.selectChat(surface.data.started));
     view.classList.add("is-started");
-    view.replaceChildren(icon, part("span", "a2ui-started-label", "Started"), part("span", "a2ui-started-title", surface.components.title.text), open);
+    view.dataset.chat = surface.data.started;
+    view.replaceChildren(part("x-icon", "", ""), part("span", "a2ui-started-label", ""), part("span", "a2ui-started-title", surface.components.title.text), open);
+  },
+
+  chatState(chat) {
+    if (chat.running) return chat.paused ? "paused" : "working";
+    return chat.a2ui_zero_turn || "started";
+  },
+
+  /** Runs in an effect, so every card follows its chat. */
+  syncStarted(root = document) {
+    const states = new Map(chats.contexts.map(chat => [chat.id, this.chatState(chat)]));
+    for (const view of root?.querySelectorAll(".is-started") || []) {
+      const state = states.get(view.dataset.chat) || (states.size ? "deleted" : "started");
+      if (view.dataset.state === state) continue;
+      const [label, icon] = CHAT_STATES[state];
+      view.dataset.state = state;
+      view.querySelector("x-icon").setAttribute("name", icon);
+      view.querySelector(".a2ui-started-label").textContent = label;
+      view.querySelector("button").hidden = state === "deleted";
+    }
   },
 
   openMedia(source) {
@@ -184,5 +205,6 @@ export const store = createStore("a2uiZero", {
       view.classList.add("is-replaced");
       view.querySelectorAll(".a2ui-tree .a2ui-button, input, textarea").forEach(control => { control.disabled = true; });
     }
+    this.syncStarted(history);
   },
 });

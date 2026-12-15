@@ -1,5 +1,6 @@
 """Fixed A2UI layouts behind ask_user, progress and suggest_chat, and their turn lifecycle."""
 
+from helpers.state_monitor_integration import mark_dirty_all
 from usr.plugins.a2ui_zero.helpers.protocol import CATALOG, HOST_PREFIX, STATE_KEY
 from usr.plugins.a2ui_zero.helpers.surfaces import get_state, get_surface, lock, payload, update
 
@@ -8,6 +9,8 @@ PROGRESS = HOST_PREFIX + "progress"
 CHAT = HOST_PREFIX + "chat_"
 CARD_LOG_TYPE = "a2ui_card"
 PENDING_KEY = "a2ui_zero_pending"
+PARENT_KEY = "parent_context_id"  # Agent Zero nests, moves and deletes a chat with the one named here
+TURN_KEY = "a2ui_zero_turn"  # how a chat started from a card ended its last turn
 MAX_SUGGESTIONS = 3
 
 
@@ -174,6 +177,13 @@ def suggest(context, title, summary, prompt):
         context.set_data(PENDING_KEY, (context.get_data(PENDING_KEY) or []) + [sid])
 
 
+def nest(context, sid, chat):
+    """Put the new chat under this one, named after its card. Without an agent number it is never taken for a subordinate."""
+    chat.name = get_surface(context, sid)["components"]["title"]["text"]
+    chat.set_output_data(PARENT_KEY, context.id)
+    chat.set_output_data(TURN_KEY, "")
+
+
 def mark_started(context, sid, chat_id):
     """Keep the card as a link to the chat it started."""
     with lock:
@@ -191,6 +201,7 @@ def close(context, sid):
 
 def start_turn(context, running):
     """Any user message answers the open question; a new turn retires a finished list."""
+    set_turn(context, "stopped")  # until it reaches its end
     with lock:
         close(context, QUESTION)
         surface = get_surface(context, PROGRESS)
@@ -202,6 +213,12 @@ def start_turn(context, running):
             pause(context)
 
 
+def set_turn(context, state):
+    if context.get_output_data(TURN_KEY) is not None:
+        context.set_output_data(TURN_KEY, state)
+        mark_dirty_all(reason="plugins.a2ui_zero")  # the parent chat may be open in another tab
+
+
 def pause(context):
     update(context, [envelope("updateDataModel", surfaceId=PROGRESS, path="/active", value=False)], hosted=True)
 
@@ -209,6 +226,7 @@ def pause(context):
 def end_turn(context):
     """Rest the list, or drop one that a whole turn left untouched, unless that turn only asked a question.
     Show suggestions after the reply."""
+    set_turn(context, "asking" if get_surface(context, QUESTION) else "finished")
     with lock:
         surface = get_surface(context, PROGRESS)
         if surface and surface["data"]["active"]:
@@ -221,4 +239,4 @@ def end_turn(context):
         components = get_surface(context, sid)["components"]
         context.log.log(type=CARD_LOG_TYPE, kvps={STATE_KEY: payload(context, [sid])}, update_progress="none",
                         content=f"**{components['title']['text']}**\n\n{components['summary']['text']}")
-    return bool(surface or pending)
+    return bool(surface or pending or context.get_output_data(TURN_KEY))
